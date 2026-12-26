@@ -16,6 +16,7 @@ from datetime import datetime
 
 from aiogram import Bot, Dispatcher, Router, F
 from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramNetworkError
 from aiogram.filters import CommandStart, Command
 from aiogram.types import (
     Message,
@@ -555,8 +556,26 @@ async def main():
     task = asyncio.create_task(daily_notification_task(bot))
 
     try:
-        logger.info("Бот запущен...")
-        await dp.start_polling(bot)
+        max_attempts = 3
+        for attempt in range(1, max_attempts + 1):
+            try:
+                logger.info("Бот запущен...")
+                await dp.start_polling(bot)
+                break
+            except TelegramNetworkError as e:
+                if attempt == max_attempts:
+                    raise
+
+                delay = 30 * attempt
+                logger.warning(
+                    "Сетевая ошибка Telegram (попытка %d/%d): %s. "
+                    "Повтор через %d секунд",
+                    attempt,
+                    max_attempts,
+                    e,
+                    delay,
+                )
+                await asyncio.sleep(delay)
     finally:
         task.cancel()
         try:
